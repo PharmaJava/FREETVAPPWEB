@@ -75,6 +75,9 @@ sys.path.insert(0, os.path.join(freetv, 'tools'))
 import build_home
 config = build_home.read_config(os.path.join(freetv, 'config.example.properties'))
 config['channels'] = [{k: v for k, v in c.items() if k != 'thumb'} for c in config['channels']]
+# FreeTV's own version in its settings, as install.sh's build_home.py puts it: the screen shows it (Home Settings, Diagnostics) and
+# compares it with GitHub's to offer updates. Without it the TV says "FreeTV ?" and cannot tell an update from what it has.
+config['version'] = json.load(open(os.path.join(freetv, 'home', 'appinfo.json'), encoding='utf-8'))['version']
 launcher = json.load(open(os.path.join(helper, 'launcher', 'appinfo.json')))
 native = json.load(open(os.path.join(helper, 'native', 'app', 'appinfo.json')))
 info = {

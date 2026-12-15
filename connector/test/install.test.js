@@ -44,6 +44,8 @@ test('installs FreeTV, the Store and Stremio Claude with the settings and the TV
   const files = await ipk.appFiles(tv.installed[1].data, 'com.gathin.tvhome');
   const config = JSON.parse(files['config.js'].toString().match(/window\.CONFIG = (.*);/)[1]);
   assert.strictEqual(config.city, 'Sevilla');
+  assert.ok(/^\d+\.\d+\.\d+$/.test(config.version), 'FreeTV knows its own version (without it the TV says "FreeTV ?")');
+  assert.strictEqual(config.version, bundle.info.config.version || bundle.info.launcher.version);
   assert.strictEqual(config.latitude, '37.3891');
   assert.deepStrictEqual(config.hideServices, ['disney']);
   assert.strictEqual(config.tmdbRegion, 'ES');
