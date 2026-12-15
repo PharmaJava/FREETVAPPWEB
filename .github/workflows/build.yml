@@ -4,8 +4,9 @@
 #   - FreeTV for Windows (the computer program, also for macOS and Linux), with the same inside,
 #   - all of them on the release "descargas", the one the web page links to.
 # Runs on every push to main, by hand (Actions → Build and publish → Run workflow), and every hour: then it only builds when
-# FreeTV (FREETV_REPO) has a newer commit than the one the downloads on the release were built from (freetv-version.txt there), so a
-# change in FreeTV reaches the downloads by itself. (GitHub pauses scheduled runs of a repository with no activity for 60 days: any
+# FreeTV (FREETV_REPO) has a newer commit than the one the downloads on the release were built from (freetv-version.txt there), or
+# Stremio Claude or FreeTV for Android has a newer release than the ones inside (apps-version.txt there), so a change in FreeTV or a
+# new Stremio Claude reaches the downloads by itself. (GitHub pauses scheduled runs of a repository with no activity for 60 days: any
 # push or a manual run starts them again.)
 name: Build and publish
 
@@ -39,7 +40,16 @@ jobs:
           latest=$(git ls-remote "https://github.com/$FREETV_REPO" "refs/heads/$FREETV_REF" | cut -f1)
           built=$(gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" -p freetv-version.txt -O - 2>/dev/null || true)
           echo "FreeTV now: $latest · downloads built from: ${built:-nothing yet}"
-          if [ "$GITHUB_EVENT_NAME" != schedule ] || [ -z "$latest" ] || [ "$latest" != "$built" ]; then build=true; else build=false; fi
+          # The apps carried inside (Stremio Claude for LG and Android, FreeTV for Android) come from their newest releases,
+          # picked as connector/scripts/lg-stremio.js and android-apks.js pick them: a new release of one also rebuilds.
+          pick() { gh api "repos/$1/releases?per_page=30" --jq "[.[]|select(.draft|not)|select(.prerelease|not)|.tag_name|select(test(\"$2\"))][0]" 2>/dev/null || true; }
+          apps="$(pick PharmaJava/webos '^v[0-9]+[.][0-9]+[.][0-9]+$') $(pick PharmaJava/webos '^android-tv-v[0-9]+[.][0-9]+[.][0-9]+$') $(pick "$FREETV_REPO" '^android-tv-v[0-9]+[.][0-9]+[.][0-9]+$')"
+          inside=$(gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" -p apps-version.txt -O - 2>/dev/null || true)
+          echo "Apps now: $apps · downloads carry: ${inside:-unknown}"
+          case "$apps" in *null*|" "*|*"  "*|*" ") apps_known=false ;; *) apps_known=true ;; esac
+          if [ "$GITHUB_EVENT_NAME" != schedule ] || [ -z "$latest" ] || [ "$latest" != "$built" ]; then build=true
+          elif [ "$apps_known" = true ] && [ "$apps" != "$inside" ]; then build=true
+          else build=false; fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "Build: $build" >> "$GITHUB_STEP_SUMMARY"
 
@@ -276,7 +286,10 @@ jobs:
             if gh release view "$old" >/dev/null 2>&1; then gh release delete "$old" --yes --cleanup-tag && echo "Removed $old"; fi
           done
       - name: Note which FreeTV these downloads carry
-        run: python3 -c "import json; print(json.load(open('bundle/bundle.json'))['freetv'])" > downloads/freetv-version.txt
+        run: |
+          python3 -c "import json; print(json.load(open('bundle/bundle.json'))['freetv'])" > downloads/freetv-version.txt
+          python3 -c "import json; l=json.load(open('bundle/lg/stremio.json')); a=json.load(open('bundle/android/versions.json')); print(l['release'], 'android-tv-v'+a['stremio'], 'android-tv-v'+a['freetv'])" > downloads/apps-version.txt
+          cat downloads/apps-version.txt
       - name: Add up the downloads of the files about to be replaced
         # Every build uploads the files again and GitHub's counters start from zero: the running total is kept on the
         # "datos-compilacion" release (descargas.json) and shown in this run's summary.
