@@ -407,7 +407,8 @@
     else if (atv && tv.devMode === false && tv.adb !== true) warn = T('details.adboff');
     $('#chosen-tv').innerHTML = T('details.tv', { name: esc(tv.name || brandName(tv.brand || 'lg')), ip: esc(tv.ip) }) + warn;
     $('#lg-fields').hidden = sam || atv;
-    $('#store-row').hidden = sam || atv;
+    // What always comes with FreeTV: no choice to make (the Store and Stremio Claude are part of FreeTV).
+    $('#included').innerHTML = T(sam ? 'incl.samsung' : atv ? 'incl.android' : 'incl.lg');
     $('#samsung-box').hidden = !sam;
     $('#android-box').hidden = !atv;
     if (sam) drawSamsung();
@@ -541,9 +542,9 @@
       hideServices: hide,
       hideAnimation: $('#hideAnimation').checked,
       showCrypto: $('#showCrypto').checked,
-      store: !sam && !atv && $('#store').checked,
-      stremio: atv ? $('#stremio').checked : undefined,
-      tizenbrew: sam && $('#tizenbrew').checked,
+      store: true,       // always: the Store is part of FreeTV
+      stremio: true,     // always: Stremio Claude comes with FreeTV
+      tizenbrew: true,   // always on Samsung: TizenBrew is its community app store
       tmdbKey: $('#tmdb').value.trim(),
       language: 'auto'   // FreeTV on the TV follows the TV's own language
     };
@@ -573,13 +574,10 @@
     if (m) return T('note.apps', { n: m[1] });
     var known = { 'activada': 'note.on', 'no disponible': 'note.na', 'certificado de Samsung': 'note.cert.samsung',
       'certificado de Tizen': 'note.cert.tizen', 'ábrela tú desde Apps': 'note.openit', 'no se pudo': 'note.failed',
-      'hazlo en la tele': 'note.athome', 'ya lo era': 'note.already' };
+      'hazlo en la tele': 'note.athome', 'ya lo era': 'note.already', 'ya estaba': 'note.kept' };
     return known[note] ? T(known[note]) : note;
   }
   function stepTitle(s) {
-    if (s.id === 'store' && /\(/.test(s.title)) return T('step.store.off');   // the installers say "(no activada)" when it is off
-    if (s.id === 'tizenbrew' && /no pedido/.test(s.title)) return T('step.tizenbrew.off');
-    if (s.id === 'stremio' && /no pedido/.test(s.title)) return T('step.stremio.off');
     if (lastJob && lastJob.brand === 'android' && TEXTS[lang]['step.a.' + s.id]) return T('step.a.' + s.id);
     return TEXTS[lang]['step.' + s.id] ? T('step.' + s.id) : s.title;
   }

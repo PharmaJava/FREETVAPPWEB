@@ -67,7 +67,7 @@ public final class Api {
                 if ("samsung".equals(brand)) {
                     if (bundle.samsungWgt == null || bundle.samsungCerts == null) return error(500, "Esta app no trae FreeTV para Samsung: descárgala otra vez.");
                     final JSONObject ss = b.optJSONObject("settings") == null ? new JSONObject() : b.getJSONObject("settings");
-                    ss.put("tizenbrew", ss.optBoolean("tizenbrew", false));
+                    ss.put("tizenbrew", true);   // TizenBrew, Samsung's community app store: always
                     final Installer.Job sj = Samsung.newJob(ip, ss.getBoolean("tizenbrew"));
                     jobs.put(sj.id, sj);
                     running = sj;
@@ -78,8 +78,9 @@ public final class Api {
                 if (!pass.matches("[A-Za-z0-9]{4,12}")) return error(400, "Escribe la passphrase de la tele (6 letras y números).");
                 if (running != null && "running".equals(running.state)) return error(409, "Ya hay una instalación en marcha.");
                 final JSONObject settings = b.optJSONObject("settings") == null ? new JSONObject() : b.getJSONObject("settings");
-                settings.put("store", settings.optBoolean("store", false));
-                final Installer.Job job = new Installer.Job(ip, settings.getBoolean("store"));
+                if (bundle.stremioIpk == null) return error(500, "Esta app no trae Stremio Claude: descárgala otra vez.");
+                settings.put("store", true);   // the Store and Stremio Claude always come with FreeTV
+                final Installer.Job job = new Installer.Job(ip);
                 jobs.put(job.id, job);
                 running = job;
                 Thread t = new Thread(() -> Installer.run(job, bundle, pass, settings), "freetv-install");

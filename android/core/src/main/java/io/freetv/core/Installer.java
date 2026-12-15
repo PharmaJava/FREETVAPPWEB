@@ -19,7 +19,8 @@ import java.util.Map;
  *   4. FreeTV's package with this person's settings and those apps,
  *   5. both packages installed (Home helper first),
  *   6. the helper configured (pairing key, apps, early input) and started,
- *   7. only if the person said yes: the store service's key, so the TV can install community apps by itself.
+ *   7. the store service's key, so the TV's Store installs community apps by itself (always: the Store is part of FreeTV),
+ *   8. Stremio Claude (connector/bundle/lg, its SHA-256 checked), always: left as it is when Stremio Claude is already there and as new.
  * The same steps as the computer Conector (connector/src/lg.js): keep them in step.
  */
 public final class Installer {
@@ -28,6 +29,8 @@ public final class Installer {
     static final String TEMP = "/media/developer/temp";
     static final String NATIVE_STATE = "/media/developer/apps/usr/palm/applications/com.local.nativehome/state";
     static final String STORE_STATE = "/media/developer/apps/usr/palm/services/com.gathin.tvhome.store/state";
+    static final String STREMIO_ID = "tv.stremioorigin.app";
+    static final String STREMIO_DIR = "/media/developer/apps/usr/palm/applications/" + STREMIO_ID;
     static final List<String> SKIP_APPS = Arrays.asList("com.gathin.tvhome", "com.local.nativehome", "com.webos.app.home");
     static final List<String> SERVICES = Arrays.asList("netflix", "prime", "disney", "hulu", "paramount", "peacock", "globoplay",
             "max", "appletv", "hotstar", "crunchyroll");
@@ -42,9 +45,16 @@ public final class Installer {
         /** FreeTV for Samsung (not signed) and the certificates to sign it (certs.json): null when the bundle has none. */
         public final byte[] samsungWgt;
         public final JSONObject samsungCerts;
-        public Bundle(JSONObject info, byte[] launcher, byte[] nativeHome) { this(info, launcher, nativeHome, null, null); }
+        /** Stremio Claude for LG (StremioClaude.ipk) and stremio.json ({id, version, sha256}): always installed with FreeTV. */
+        public final byte[] stremioIpk;
+        public final JSONObject stremioInfo;
+        public Bundle(JSONObject info, byte[] launcher, byte[] nativeHome) { this(info, launcher, nativeHome, null, null, null, null); }
         public Bundle(JSONObject info, byte[] launcher, byte[] nativeHome, byte[] samsungWgt, JSONObject samsungCerts) {
+            this(info, launcher, nativeHome, samsungWgt, samsungCerts, null, null);
+        }
+        public Bundle(JSONObject info, byte[] launcher, byte[] nativeHome, byte[] samsungWgt, JSONObject samsungCerts, byte[] stremioIpk, JSONObject stremioInfo) {
             this.info = info; this.launcher = launcher; this.nativeHome = nativeHome; this.samsungWgt = samsungWgt; this.samsungCerts = samsungCerts;
+            this.stremioIpk = stremioIpk; this.stremioInfo = stremioInfo;
         }
     }
 
@@ -118,7 +128,8 @@ public final class Installer {
             return sb.toString();
         }
 
-        public Job(String ip, boolean store) {
+        /** An LG install: FreeTV, its Store and Stremio Claude, always. */
+        public Job(String ip) {
             this.id = newId();
             this.ip = ip;
             this.brand = "lg";
@@ -128,7 +139,8 @@ public final class Installer {
             steps.add(new Step("build", "Preparar FreeTV con tus ajustes"));
             steps.add(new Step("install", "Instalar en la tele"));
             steps.add(new Step("configure", "Activar el botón Home"));
-            steps.add(new Step("store", store ? "Tienda de apps en la tele" : "Tienda de apps en la tele (no activada)"));
+            steps.add(new Step("store", "Tienda de apps en la tele"));
+            steps.add(new Step("stremio", "Instalar Stremio Claude"));
         }
 
         public Step step(String id) { for (Step s : steps) if (s.id.equals(id)) return s; return null; }
@@ -179,12 +191,46 @@ public final class Installer {
         }
     }
 
+    /** "1.6.4" < "1.10.0": -1, 0 or 1. */
+    static int compareVersions(String a, String b) {
+        String[] x = String.valueOf(a).split("\\."), y = String.valueOf(b).split("\\.");
+        for (int i = 0; i < 3; i++) {
+            int p = 0, q = 0;
+            try { p = i < x.length ? Integer.parseInt(x[i]) : 0; } catch (NumberFormatException e) { p = 0; }
+            try { q = i < y.length ? Integer.parseInt(y[i]) : 0; } catch (NumberFormatException e) { q = 0; }
+            if (p != q) return p < q ? -1 : 1;
+        }
+        return 0;
+    }
+
+    /** Stremio Claude on the TV: installed, unless Stremio Claude is already there and at least as new. Stremio Origin (the same app
+     *  id, another vendor) is replaced: Stremio Claude installs over it and keeps its data. Returns the step's note. */
+    static String installStremio(Ssh ssh, Job job, Bundle bundle) throws Exception {
+        if (bundle.stremioIpk == null || bundle.stremioInfo == null) throw new Problem("stremio", "Esta app no trae Stremio Claude: descárgala otra vez.");
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        StringBuilder hex = new StringBuilder();
+        for (byte x : md.digest(bundle.stremioIpk)) hex.append(String.format("%02x", x));
+        String version = bundle.stremioInfo.optString("version", "");
+        if (!hex.toString().equals(bundle.stremioInfo.optString("sha256", ""))) {
+            throw new Problem("stremio", "El paquete de Stremio Claude de esta app está dañado: descárgala otra vez.");
+        }
+        JSONObject now = null;
+        try { now = new JSONObject(ssh.exec("/bin/cat " + STREMIO_DIR + "/appinfo.json 2>/dev/null").out.trim()); } catch (Exception e) { now = null; }
+        if (now != null && "Stremio Claude".equals(now.optString("vendor")) && compareVersions(now.optString("version"), version) >= 0) {
+            job.say("Stremio Claude " + now.optString("version") + " ya está en la tele: se queda como está (la Tienda lo actualiza).");
+            return "ya estaba";
+        }
+        if (now != null) job.say("Stremio Claude".equals(now.optString("vendor")) ? "Actualizando Stremio Claude " + now.optString("version") + " → " + version + "."
+                : "Hay otro Stremio (" + now.optString("vendor", now.optString("title", "?")) + " " + now.optString("version") + "): Stremio Claude se instala encima y conserva sus datos.");
+        installPackage(ssh, job, STREMIO_ID + ".ipk", bundle.stremioIpk);
+        return "v" + version;
+    }
+
     /** Runs the whole install. Never throws: the outcome is in the job. */
     public static void run(Job job, Bundle bundle, String passphrase, JSONObject settings) {
         Step current = null;
         Ssh ssh = null;
         Ssap ssap = null;
-        boolean store = settings != null && settings.optBoolean("store", false);
         try {
             current = begin(job, "key");
             byte[] plainKey = Ssh.unlockKey(Ssh.fetchKey(job.ip), passphrase);
@@ -241,19 +287,16 @@ public final class Installer {
             if (!launch.matches("(?s).*\"returnValue\"\\s*:\\s*true.*")) job.say("No pude arrancar el ayudante ahora; arrancará al apagar y encender la tele.");
             current = end(current, null);
 
+            // The Store is part of FreeTV: without its key it shows the apps but can never install one. Always, and a failure stops here.
             current = begin(job, "store");
-            if (store) {
-                if (!ssh.exec("test -d " + STORE_STATE + " && echo yes").out.contains("yes")) {
-                    job.say("Esta versión no trae el servicio de la tienda: sigue sin él.");
-                    current = end(current, "no disponible");
-                } else {
-                    ssh.put(STORE_STATE + "/key.pem", plainKey, "640");
-                    current = end(current, "activada");
-                }
-            } else {
-                current.state = "skipped";
-                current = null;
+            if (!ssh.exec("test -d " + STORE_STATE + " && echo yes").out.contains("yes")) {
+                throw new Problem("store", "La tienda de FreeTV no aparece instalada en la tele. Vuelve a instalar.");
             }
+            ssh.put(STORE_STATE + "/key.pem", plainKey, "640");
+            current = end(current, "activada");
+
+            current = begin(job, "stremio");
+            current = end(current, installStremio(ssh, job, bundle));
             job.state = "done";
             job.say("¡Listo! En la tele: abre cualquier app y pulsa Home, o apágala y enciéndela.");
         } catch (Throwable e) {

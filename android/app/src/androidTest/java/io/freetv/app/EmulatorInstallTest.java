@@ -51,15 +51,17 @@ public class EmulatorInstallTest {
     public void theInstallerWorksOnAnAndroidRuntime() throws Exception {
         Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
         AssetManager a = app.getAssets();
+        // With Stremio Claude, as the app carries it: it always goes with FreeTV.
         Installer.Bundle bundle = new Installer.Bundle(new JSONObject(new String(read(a, "bundle/bundle.json"), StandardCharsets.UTF_8)),
-                read(a, "bundle/launcher.ipk"), read(a, "bundle/nativehome.ipk"));
+                read(a, "bundle/launcher.ipk"), read(a, "bundle/nativehome.ipk"), null, null,
+                read(a, "bundle/lg/StremioClaude.ipk"), new JSONObject(new String(read(a, "bundle/lg/stremio.json"), StandardCharsets.UTF_8)));
 
-        Installer.Job wrong = new Installer.Job(TV, false);
+        Installer.Job wrong = new Installer.Job(TV);
         Installer.run(wrong, bundle, "ZZZZZZ", new JSONObject());
         assertEquals(wrong.view().toString(), "failed", wrong.state);
         assertEquals("passphrase", wrong.view().getJSONObject("error").getString("code"));
 
-        Installer.Job job = new Installer.Job(TV, false);
+        Installer.Job job = new Installer.Job(TV);
         Installer.run(job, bundle, PASSPHRASE, new JSONObject().put("city", "Sevilla").put("latitude", 37.3891).put("longitude", -5.9845).put("country", "ES"));
         assertEquals(job.view().toString(), "done", job.state);
     }

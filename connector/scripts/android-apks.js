@@ -13,7 +13,7 @@ const path = require('path');
 const OUT = path.join(__dirname, '..', 'bundle', 'android');
 const APPS = [
   { repo: 'PharmaJava/FreeTV', file: 'FreeTV.apk', key: 'freetv', required: true },
-  { repo: process.env.FREETV_STREMIO_REPO || 'PharmaJava/webos', file: 'StremioClaude.apk', key: 'stremio', required: false },
+  { repo: process.env.FREETV_STREMIO_REPO || 'PharmaJava/webos', file: 'StremioClaude.apk', key: 'stremio', required: true },
 ];
 
 function get(url, redirects = 5) {
@@ -54,7 +54,7 @@ async function one(app) {
   for (const app of APPS) {
     try { versions[app.key] = await one(app); } catch (e) {
       console.error('android: ' + e.message);
-      if (app.required) { fs.rmSync(OUT, { recursive: true, force: true }); console.error('android: no FreeTV APK: this bundle cannot install on Android TVs'); return; }
+      if (app.required) { fs.rmSync(OUT, { recursive: true, force: true }); console.error('android: no ' + app.file + ': this bundle cannot install on Android TVs'); return; }
     }
   }
   fs.writeFileSync(path.join(OUT, 'versions.json'), JSON.stringify(versions));

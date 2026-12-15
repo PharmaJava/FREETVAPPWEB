@@ -7,7 +7,8 @@
  *   4. FreeTV's package with this person's settings and those apps,
  *   5. both packages installed (Home helper first),
  *   6. the helper configured (pairing key, apps, early input) and started,
- *   7. only if the person said yes: the store service's key, so the TV can install community apps by itself.
+ *   7. the store service's key, so the TV's Store installs community apps by itself (always: the Store is part of FreeTV),
+ *   8. Stremio Claude (bundle/lg, its SHA-256 checked), always: left as it is when Stremio Claude is already there and as new.
  */
 const crypto = require('crypto');
 const ssh = require('./ssh');
@@ -17,6 +18,8 @@ const ipk = require('./ipk');
 const TEMP = '/media/developer/temp';
 const NATIVE_STATE = '/media/developer/apps/usr/palm/applications/com.local.nativehome/state';
 const STORE_STATE = '/media/developer/apps/usr/palm/services/com.gathin.tvhome.store/state';
+const STREMIO_ID = 'tv.stremioorigin.app';
+const STREMIO_DIR = '/media/developer/apps/usr/palm/applications/' + STREMIO_ID;
 const SKIP_APPS = ['com.gathin.tvhome', 'com.local.nativehome', 'com.webos.app.home'];
 
 const SERVICES = ['netflix', 'prime', 'disney', 'hulu', 'paramount', 'peacock', 'globoplay', 'max', 'appletv', 'hotstar', 'crunchyroll'];
@@ -48,6 +51,7 @@ const STEPS = [
   ['install', 'Instalar en la tele'],
   ['configure', 'Activar el botón Home'],
   ['store', 'Tienda de apps en la tele'],
+  ['stremio', 'Instalar Stremio Claude'],
 ];
 
 class Job {
@@ -56,7 +60,6 @@ class Job {
     this.ip = ip;
     this.state = 'running';      // running | done | failed
     this.steps = STEPS.map(([id, title]) => ({ id, title, state: 'pending', note: '' }));
-    if (!settings.store) this.step('store').title = 'Tienda de apps en la tele (no activada)';
     this.prompt = false;         // true while the TV shows the pairing prompt
     this.log = [];
     this.error = null;
@@ -100,7 +103,34 @@ async function installPackage(conn, job, name, data) {
   }
 }
 
-/** Runs the whole install. bundle: {info, launcher: Buffer, native: Buffer}. Never throws: the outcome is in job. */
+/** "1.6.4" < "1.10.0": -1, 0 or 1. */
+function compareVersions(a, b) {
+  const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number);
+  for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d < 0 ? -1 : 1; }
+  return 0;
+}
+
+/** Stremio Claude on the TV: installed, unless Stremio Claude is already there and at least as new. Stremio Origin (the same app
+ *  id, another vendor) is replaced: Stremio Claude installs over it and keeps its data. Returns the step's note. */
+async function installStremio(conn, job, stremio) {
+  if (!stremio || !stremio.ipk) throw new ssh.Problem('stremio', 'Este programa no trae Stremio Claude: descárgalo otra vez.');
+  if (crypto.createHash('sha256').update(stremio.ipk).digest('hex') !== stremio.sha256) {
+    throw new ssh.Problem('stremio', 'El paquete de Stremio Claude de este programa está dañado: descárgalo otra vez.');
+  }
+  const r = await ssh.exec(conn, '/bin/cat ' + STREMIO_DIR + '/appinfo.json 2>/dev/null');
+  let now = null;
+  try { now = JSON.parse(r.out); } catch (e) { now = null; }
+  if (now && now.vendor === 'Stremio Claude' && compareVersions(now.version, stremio.version) >= 0) {
+    job.say('Stremio Claude ' + now.version + ' ya está en la tele: se queda como está (la Tienda lo actualiza).');
+    return 'ya estaba';
+  }
+  if (now) job.say(now.vendor === 'Stremio Claude' ? 'Actualizando Stremio Claude ' + now.version + ' → ' + stremio.version + '.'
+    : 'Hay otro Stremio (' + (now.vendor || now.title || '?') + ' ' + (now.version || '') + '): Stremio Claude se instala encima y conserva sus datos.');
+  await installPackage(conn, job, STREMIO_ID + '.ipk', stremio.ipk);
+  return 'v' + stremio.version;
+}
+
+/** Runs the whole install. bundle: {info, launcher: Buffer, native: Buffer, stremio: {ipk, version, sha256}}. Never throws: the outcome is in job. */
 async function run(job, bundle, passphrase, settings) {
   let conn = null, session = null, current = null;
   const begin = (id) => { current = job.step(id); current.state = 'running'; job.say('▸ ' + current.title); };
@@ -158,20 +188,15 @@ async function run(job, bundle, passphrase, settings) {
     if (!/"returnValue"\s*:\s*true/.test(launch.out)) job.say('No pude arrancar el ayudante ahora; arrancará al apagar y encender la tele.');
     end();
 
+    // The Store is part of FreeTV: without its key it shows the apps but can never install one. Always, and a failure stops here.
     begin('store');
-    if (settings.store) {
-      const st = await ssh.exec(conn, 'test -d ' + STORE_STATE + ' && echo yes');
-      if (!st.out.includes('yes')) {
-        end('no disponible');
-        job.say('Esta versión no trae el servicio de la tienda: sigue sin él.');
-      } else {
-        await ssh.put(conn, STORE_STATE + '/key.pem', Buffer.from(plainKey), '640');
-        end('activada');
-      }
-    } else {
-      current.state = 'skipped';
-      current = null;
-    }
+    const st = await ssh.exec(conn, 'test -d ' + STORE_STATE + ' && echo yes');
+    if (!st.out.includes('yes')) throw new ssh.Problem('store', 'La tienda de FreeTV no aparece instalada en la tele. Vuelve a instalar.');
+    await ssh.put(conn, STORE_STATE + '/key.pem', Buffer.from(plainKey), '640');
+    end('activada');
+
+    begin('stremio');
+    end(await installStremio(conn, job, bundle.stremio));
     job.state = 'done';
     job.say('¡Listo! En la tele: abre cualquier app y pulsa Home, o apágala y enciéndela.');
   } catch (e) {
@@ -186,4 +211,4 @@ async function run(job, bundle, passphrase, settings) {
   }
 }
 
-module.exports = { Job, run, makeConfig };
+module.exports = { Job, run, makeConfig, compareVersions };

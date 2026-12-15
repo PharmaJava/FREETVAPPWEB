@@ -48,7 +48,7 @@ async function waitFor(fn, seconds, what) {
 
 async function install(passphrase, brand = 'lg', extra = {}) {
   const r = await request('POST', '/api/install', { brand, ip: '127.0.0.1', passphrase,
-    settings: Object.assign({ city: 'Sevilla', latitude: 37.3891, longitude: -5.9845, country: 'ES', hideServices: ['disney'], store: false }, extra) });
+    settings: Object.assign({ city: 'Sevilla', latitude: 37.3891, longitude: -5.9845, country: 'ES', hideServices: ['disney'] }, extra) });
   if (r.status !== 200) return { error: json(r).error || r.status };
   const id = json(r).job;
   return waitFor(async () => { const j = json(await request('GET', '/api/job/' + id)); return j.state !== 'running' ? j : null; }, 120, 'the install to end');
@@ -62,7 +62,8 @@ async function install(passphrase, brand = 'lg', extra = {}) {
   }
   const tv = await fakeTv.start({});
   console.log('Pretend TV up. Starting ' + path.basename(exe));
-  const child = spawn(exe, [], { env: Object.assign({}, process.env, { FREETV_NO_BROWSER: '1' }), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  // TizenBrew always goes with FreeTV on Samsung: here its release address answers nothing, so the step is tried and fails at once.
+  const child = spawn(exe, [], { env: Object.assign({}, process.env, { FREETV_NO_BROWSER: '1', FREETV_TIZENBREW_RELEASE: 'http://127.0.0.1:9/release' }), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   let output = '';
   child.stdout.on('data', (d) => { output += d; });
   child.stderr.on('data', (d) => { output += d; });
@@ -93,10 +94,15 @@ async function install(passphrase, brand = 'lg', extra = {}) {
 
     const good = await install(tv.passphrase);
     ok(good.state === 'done', 'the install finishes' + (good.state === 'done' ? '' : ': ' + JSON.stringify(good.error || good)));
-    ok(tv.installed.map((i) => i.name).join() === 'com.local.nativehome.ipk,com.gathin.tvhome.ipk', 'both packages (the helper first, then FreeTV) reached the TV and were installed');
+    ok(tv.installed.map((i) => i.name).join() === 'com.local.nativehome.ipk,com.gathin.tvhome.ipk,tv.stremioorigin.app.ipk',
+      'the three packages (the helper, FreeTV, then Stremio Claude) reached the TV and were installed');
+    const so = fs.readFileSync(path.join(__dirname, '..', 'bundle', 'lg', 'StremioClaude.ipk'));
+    ok(tv.installed[2] && tv.installed[2].data.equals(so), 'Stremio Claude is the package this program carries');
     ok(Object.keys(tv.files).some((f) => f.endsWith('/state/ssap-key.json')), 'the Home helper got its pairing key');
     ok(tv.eim && tv.launched.indexOf('com.local.nativehome') >= 0, 'the Home helper was registered for early start and started');
-    ok(!Object.keys(tv.files).some((f) => f.endsWith('key.pem')), 'no store key was left on the TV (it was not asked for)');
+    const pem = Object.keys(tv.files).find((f) => f.endsWith('/com.gathin.tvhome.store/state/key.pem'));
+    ok(!!pem && /^-----BEGIN RSA PRIVATE KEY-----/.test(tv.files[pem].toString()), 'the Store got its key without being asked (it always can install)');
+    ok(good.steps && good.steps.every((st) => st.state === 'done'), 'every step is done, the Store and Stremio Claude included');
 
     // Samsung (2017-2022): the same program, a pretend Samsung TV that trusts the CAs of the certificates this program carries.
     const certsFile = path.join(__dirname, '..', 'bundle', 'samsung', 'certs.json');
@@ -109,7 +115,8 @@ async function install(passphrase, brand = 'lg', extra = {}) {
         distributor: [certs.tizen.distributor.chain[1]].concat(certs.tizen.distributorNew ? [certs.tizen.distributorNew.chain[1]] : []) };
       const sam = await fakeSamsung.start({ version: '6.0', trusted, hostIp: '127.0.0.1' });
       try {
-        const done = await install(undefined, 'samsung', { tizenbrew: false });
+        const done = await install(undefined, 'samsung', { tizenbrew: false });   // the program installs TizenBrew anyway
+        ok(done.steps && done.steps.find((st) => st.id === 'tizenbrew').state !== 'skipped', 'Samsung: TizenBrew is always tried, whatever the page sends');
         ok(done.state === 'done', 'Samsung: the install finishes' + (done.state === 'done' ? '' : ': ' + JSON.stringify(done.error || done) + ' ' + (sam.lastError || '')));
         ok(!!sam.installed.FreeTVhome, 'Samsung: FreeTV reached the TV, its signatures checked against the Tizen CAs');
         const cfg = sam.installed.FreeTVhome && sam.installed.FreeTVhome.files.find((f) => f.name === 'config.js');

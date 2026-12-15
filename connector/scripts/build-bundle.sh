@@ -4,6 +4,7 @@
 #   connector/bundle/launcher.ipk     FreeTV's home + renewal + store services, with an empty config.js and apps.js
 #                                     (the connector puts in each person's settings and their TV's apps before installing)
 #   connector/bundle/bundle.json      versions, app ids and the default settings
+#   connector/bundle/lg/              Stremio Claude for LG (StremioClaude.ipk, its SHA-256 checked) and stremio.json
 #   connector/bundle/samsung/         FreeTV for Samsung (FreeTV.wgt, not signed: the program signs it for each TV) and
 #                                     certs.json (the certificates to sign it, see scripts/samsung-certs.js)
 #
@@ -59,6 +60,10 @@ else
   echo "!! Could not download Tizen's certificates: this bundle cannot install on Samsung TVs"
   rm -f "$OUT/samsung/certs.json"
 fi
+
+echo "== Stremio Claude for LG (installed with FreeTV, always)"
+# Required: an installer that cannot put Stremio Claude on the TV is not built (set -e stops here).
+node "$HERE/scripts/lg-stremio.js"
 
 echo "== FreeTV for Android TV (signed APKs from the releases)"
 node "$HERE/scripts/android-apks.js" || echo "!! Android TV APKs not fetched: this bundle cannot install on Android TVs"

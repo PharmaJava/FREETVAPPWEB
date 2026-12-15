@@ -57,12 +57,13 @@ test('the same computer again: no prompt (the key is known and its signature che
   assert.strictEqual(again.prompts, 0, 'no prompt with a known key');
 });
 
-test('Stremio Claude not wanted: only FreeTV', async () => {
-  const s = Object.assign({}, SETTINGS, { stremio: false });
-  const { tv, job } = await run({}, s);
-  assert.strictEqual(job.state, 'done');
-  assert.ok(tv.installed['io.freemytv'] && !tv.installed['tv.stremioorigin.app']);
-  assert.strictEqual(job.step('stremio').state, 'skipped');
+test('Stremio Claude always comes with FreeTV, even when the page says no; a program without it stops with a clear message', async () => {
+  const { tv, job } = await run({}, Object.assign({}, SETTINGS, { stremio: false }));
+  assert.strictEqual(job.state, 'done', JSON.stringify(job.error));
+  assert.ok(tv.installed['io.freemytv'] && tv.installed['tv.stremioorigin.app']);
+  const none = await run({}, SETTINGS, Object.assign({}, BUNDLE, { android: Object.assign({}, BUNDLE.android, { stremio: null }) }));
+  assert.strictEqual(none.job.state, 'failed');
+  assert.strictEqual(none.job.error.code, 'stremio');
 });
 
 test('a FreeTV signed with another key is replaced', async () => {

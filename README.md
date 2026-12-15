@@ -56,7 +56,8 @@ Both installers do what FreeTV's `install.sh` does:
 - ask the TV's **Key Server** for the key and unlock it with the *passphrase* (in memory only),
 - read the TV's apps (the TV shows a message: **Accept** with the remote),
 - put your settings and your apps in FreeTV's package, install the Home button helper and FreeTV, and configure them,
-- only if ticked: the app store from the TV itself (like `install.sh`'s last question).
+- always: the **Store**'s key (without it the Store shows the apps but can never install one) and **Stremio Claude** (carried inside the
+  installer, `connector/bundle/lg`, its SHA-256 checked; left as it is when Stremio Claude is already there and as new).
 
 On **Samsung** (Tizen, 2017 or newer) they do what FreeTV's `tizen/install.py` does, plus the signing Samsung's tools do:
 - connect to the TV over **SDB** (port 26101; the TV must have this device's IP as *Host PC IP*: the page shows it),
@@ -66,7 +67,7 @@ On **Samsung** (Tizen, 2017 or newer) they do what FreeTV's `tizen/install.py` d
   Samsung's tools use), Samsung sends the browser back to `localhost:4794` with a token, the installer makes two keys and Samsung's
   certificate service signs them for the TV's DUID; the TV gets the *device profile* and the certificates are kept for the next update,
 - install it (`vd_appinstall`; if the TV has a FreeTV signed with another certificate, it removes it and installs again) and open it,
-- if ticked (on by default): **TizenBrew** from its own GitHub release (signed with the TV's certificate on 2023+), for YouTube AdFree and
+- always: **TizenBrew** (Samsung's community app store) from its own GitHub release (signed with the TV's certificate on 2023+), for YouTube AdFree and
   Twitch AdFree.
 
 The installers explain problems in Spanish; the page has its own text for each known problem (by its code: `passphrase`,
@@ -78,7 +79,7 @@ installation stay in Spanish.
 | TV | On this site |
 |---|---|
 | **LG (webOS)** | Full automatic install |
-| **Samsung (Tizen, 2017+)** | Automatic install, **experimental** (tested against a pretend Samsung TV, not yet a real one). 2023+ TVs: sign in with a Samsung account. Optional TizenBrew (YouTube AdFree, Twitch AdFree) |
+| **Samsung (Tizen, 2017+)** | Automatic install, **experimental** (tested against a pretend Samsung TV, not yet a real one). 2023+ TVs: sign in with a Samsung account. TizenBrew always (YouTube AdFree, Twitch AdFree) |
 | **Android TV / Google TV** (Sony Bravia, TCL, Philips…) | Automatic install from the **computer program**, **experimental** (tested against a pretend Android TV, not yet a real one): over ADB (USB/network debugging on, the TV asks to allow it), FreeTV's signed APK and, if ticked, Stremio Claude's (torrents included), the page's settings handed to FreeTV and FreeTV made the home screen. The phone app does not install on these yet |
 
 ### Security and privacy
@@ -248,7 +249,8 @@ Los dos instaladores hacen lo mismo que `install.sh` de FreeTV:
 - piden la llave al **Key Server** de la tele y la abren con la *passphrase* (solo en memoria),
 - leen las apps de la tele (la tele muestra un aviso: **Aceptar** con el mando),
 - meten tus ajustes y tus apps en el paquete de FreeTV, instalan el ayudante del botón Home y FreeTV, y los configuran,
-- solo si se marca: la tienda de apps desde la propia tele (igual que la pregunta final de `install.sh`).
+- siempre: la llave de la **Tienda** (sin ella la Tienda enseña las apps pero nunca puede instalar ninguna) y **Stremio Claude** (va
+  dentro del instalador, `connector/bundle/lg`, con su SHA-256 comprobado; si ya está y es igual de nuevo, se deja como está).
 
 En **Samsung** (Tizen, 2017 o más) hacen lo que hace `tizen/install.py` de FreeTV, más la firma que hacen las herramientas de Samsung:
 - se conectan a la tele por **SDB** (puerto 26101; la tele tiene que tener la IP de este aparato como *Host PC IP*: la web la enseña),
@@ -259,7 +261,7 @@ En **Samsung** (Tizen, 2017 o más) hacen lo que hace `tizen/install.py` de Free
   el servicio de certificados de Samsung las firma para el DUID de la tele; la tele recibe el *device profile* y los certificados se
   guardan para la próxima actualización,
 - lo instalan (`vd_appinstall`; si la tele tiene un FreeTV firmado con otro certificado, lo quitan y lo vuelven a instalar) y lo abren,
-- si se marca (viene marcado): **TizenBrew** desde su propia release de GitHub (firmado con el certificado de la tele en 2023+), para
+- siempre: **TizenBrew** (la tienda de apps de la comunidad de Samsung) desde su propia release de GitHub (firmado con el certificado de la tele en 2023+), para
   YouTube AdFree y Twitch AdFree.
 
 Los instaladores explican los problemas en español; la web tiene su propio texto para cada problema conocido (por su código:
@@ -271,7 +273,7 @@ Los instaladores explican los problemas en español; la web tiene su propio text
 | Tele | En esta web |
 |---|---|
 | **LG (webOS)** | Instalación automática completa |
-| **Samsung (Tizen, 2017+)** | Instalación automática, **experimental** (probada contra una Samsung simulada, todavía no en una de verdad). 2023 o más: entrar con una cuenta Samsung. TizenBrew opcional (YouTube AdFree, Twitch AdFree) |
+| **Samsung (Tizen, 2017+)** | Instalación automática, **experimental** (probada contra una Samsung simulada, todavía no en una de verdad). 2023 o más: entrar con una cuenta Samsung. TizenBrew siempre (YouTube AdFree, Twitch AdFree) |
 | **Android TV / Google TV** (Sony Bravia, TCL, Philips…) | Instalación automática desde el **programa del ordenador**, **experimental** (probada contra una Android TV simulada, todavía no en una de verdad): por ADB (depuración USB/por red activada, la tele pide permitirlo), el APK firmado de FreeTV y, si se marca, el de Stremio Claude (con torrents), los ajustes de la página pasan a FreeTV y FreeTV queda como inicio. La app del móvil todavía no instala en estas |
 
 ### Seguridad y privacidad

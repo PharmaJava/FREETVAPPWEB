@@ -30,7 +30,6 @@ class Job {
     this.brand = 'android';
     this.state = 'running';
     this.steps = STEPS.map(([id, title]) => ({ id, title, state: 'pending', note: '' }));
-    if (settings.stremio === false) this.step('stremio').title = 'Stremio Claude (no pedido)';
     this.prompt = false;
     this.log = [];
     this.error = null;
@@ -110,14 +109,11 @@ async function run(job, bundle, settings) {
     await installApk(adb, job, FREETV, apks.freetv, 'FreeTV');
     end(apks.versions && apks.versions.freetv ? 'v' + apks.versions.freetv : '');
 
+    // Stremio Claude always comes with FreeTV.
     begin('stremio');
-    if (settings.stremio !== false && apks.stremio) {
-      await installApk(adb, job, STREMIO, apks.stremio, 'Stremio Claude');
-      end(apks.versions && apks.versions.stremio ? 'v' + apks.versions.stremio : '');
-    } else {
-      current.state = 'skipped';
-      current = null;
-    }
+    if (!apks.stremio) throw new Problem('stremio', 'Este programa no trae Stremio Claude para Android TV: descárgalo otra vez.');
+    await installApk(adb, job, STREMIO, apks.stremio, 'Stremio Claude');
+    end(apks.versions && apks.versions.stremio ? 'v' + apks.versions.stremio : '');
 
     begin('home');
     const config = makeConfig(bundle.info.config, settings);

@@ -89,8 +89,10 @@ public class MainActivity extends Activity {
                         wgt = read(a, "bundle/samsung/FreeTV.wgt");
                         certs = new JSONObject(new String(read(a, "bundle/samsung/certs.json"), StandardCharsets.UTF_8));
                     } catch (Exception e) { wgt = null; certs = null; }   // a build without Samsung: LG only
+                    // Stremio Claude for LG: always installed with FreeTV (the build fails without it, see app/build.gradle).
                     Installer.Bundle bundle = new Installer.Bundle(new JSONObject(new String(read(a, "bundle/bundle.json"), StandardCharsets.UTF_8)),
-                            read(a, "bundle/launcher.ipk"), read(a, "bundle/nativehome.ipk"), wgt, certs);
+                            read(a, "bundle/launcher.ipk"), read(a, "bundle/nativehome.ipk"), wgt, certs,
+                            read(a, "bundle/lg/StremioClaude.ipk"), new JSONObject(new String(read(a, "bundle/lg/stremio.json"), StandardCharsets.UTF_8)));
                     // Samsung certificates (2023+ TVs) are kept in the app's own private folder, for the next install.
                     SamsungCert.dir = new File(getFilesDir(), "samsung");
                     api = new Api(bundle, "android");

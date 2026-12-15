@@ -10,18 +10,23 @@ const fakeTv = require('./fake-tv');
 const lg = require('../src/lg');
 const ipk = require('../src/ipk');
 
+const crypto = require('crypto');
 const B = path.join(__dirname, '..', 'bundle');
+// Stremio Claude's package: a small stand-in (the real one is bundle/lg/StremioClaude.ipk), with its SHA-256 as the bundle has it.
+const STREMIO_IPK = Buffer.from('!<arch>\nStremio Claude 1.6.4 stand-in\n');
 const bundle = {
   info: JSON.parse(fs.readFileSync(path.join(B, 'bundle.json'), 'utf8')),
   launcher: fs.readFileSync(path.join(B, 'launcher.ipk')),
   native: fs.readFileSync(path.join(B, 'nativehome.ipk')),
+  stremio: { ipk: STREMIO_IPK, id: 'tv.stremioorigin.app', version: '1.6.4', sha256: crypto.createHash('sha256').update(STREMIO_IPK).digest('hex') },
 };
-const SETTINGS = { city: 'Sevilla', latitude: 37.3891, longitude: -5.9845, country: 'ES', hideServices: ['disney', 'nope'], store: false };
+const SETTINGS = { city: 'Sevilla', latitude: 37.3891, longitude: -5.9845, country: 'ES', hideServices: ['disney', 'nope'], store: true };
+const KEY = '/media/developer/apps/usr/palm/services/com.gathin.tvhome.store/state/key.pem';
 
-async function install(tvOpts, passphrase, settings) {
+async function install(tvOpts, passphrase, settings, withBundle) {
   const tv = await fakeTv.start(tvOpts);
   const job = new lg.Job('127.0.0.1', settings);
-  try { await lg.run(job, bundle, passphrase === undefined ? tv.passphrase : passphrase, settings); } finally { await tv.stop(); }
+  try { await lg.run(job, withBundle || bundle, passphrase === undefined ? tv.passphrase : passphrase, settings); } finally { await tv.stop(); }
   return { tv, job };
 }
 
@@ -30,10 +35,11 @@ test('a passphrase typed in small letters still unlocks the key', async () => {
   assert.strictEqual(job.state, 'done', JSON.stringify(job.error));
 });
 
-test('installs both packages with the settings and the TV apps, and configures the helper', async () => {
+test('installs FreeTV, the Store and Stremio Claude with the settings and the TV apps, and configures the helper', async () => {
   const { tv, job } = await install({}, undefined, SETTINGS);
   assert.strictEqual(job.state, 'done', JSON.stringify(job.error));
-  assert.deepStrictEqual(tv.installed.map((i) => i.name), ['com.local.nativehome.ipk', 'com.gathin.tvhome.ipk']);
+  assert.deepStrictEqual(tv.installed.map((i) => i.name), ['com.local.nativehome.ipk', 'com.gathin.tvhome.ipk', 'tv.stremioorigin.app.ipk']);
+  assert.ok(tv.installed[2].data.equals(STREMIO_IPK), 'Stremio Claude goes as the bundle has it');
   assert.ok(tv.installed[0].data.equals(bundle.native), 'the helper goes as it was built');
   const files = await ipk.appFiles(tv.installed[1].data, 'com.gathin.tvhome');
   const config = JSON.parse(files['config.js'].toString().match(/window\.CONFIG = (.*);/)[1]);
@@ -51,17 +57,56 @@ test('installs both packages with the settings and the TV apps, and configures t
   assert.deepStrictEqual(JSON.parse(tv.files[state + 'apps.json']), ['netflix', 'youtube.leanback.v4']);
   assert.ok(tv.eim);
   assert.deepStrictEqual(tv.launched, ['com.local.nativehome']);
-  assert.ok(!Object.keys(tv.files).some((f) => f.endsWith('key.pem')), 'no store key without a yes');
   assert.ok(!Object.keys(tv.files).some((f) => f.startsWith('/media/developer/temp/')), 'temporary packages removed');
-  assert.strictEqual(job.step('store').state, 'skipped');
+  assert.strictEqual(job.step('store').state, 'done');
+  assert.strictEqual(job.step('stremio').state, 'done');
+  assert.strictEqual(job.step('stremio').note, 'v1.6.4');
 });
 
-test('the store key goes to the TV only when asked', async () => {
-  const { tv, job } = await install({}, undefined, Object.assign({}, SETTINGS, { store: true }));
+test('the Store always gets its key, even when the page says nothing about it (without it, it can never install)', async () => {
+  const { tv, job } = await install({}, undefined, { city: 'Sevilla' });
   assert.strictEqual(job.state, 'done', JSON.stringify(job.error));
-  const pem = tv.files['/media/developer/apps/usr/palm/services/com.gathin.tvhome.store/state/key.pem'].toString();
+  const pem = tv.files[KEY].toString();
   assert.match(pem, /^-----BEGIN RSA PRIVATE KEY-----/);
   assert.doesNotMatch(pem, /ENCRYPTED/);
+  assert.ok(!/\(/.test(job.step('store').title), 'no "not turned on" store step any more');
+});
+
+test('a FreeTV package without the Store service stops with a clear message (never a Store that cannot install)', async () => {
+  const { job } = await install({ store: false }, undefined, SETTINGS);
+  assert.strictEqual(job.state, 'failed');
+  assert.strictEqual(job.error.code, 'store');
+  assert.strictEqual(job.step('store').state, 'failed');
+});
+
+test('Stremio Claude already there and as new: left as it is', async () => {
+  const apps = { 'tv.stremioorigin.app': { vendor: 'Stremio Claude', version: '1.7.0' } };
+  const { tv, job } = await install({ apps }, undefined, SETTINGS);
+  assert.strictEqual(job.state, 'done', JSON.stringify(job.error));
+  assert.deepStrictEqual(tv.installed.map((i) => i.name), ['com.local.nativehome.ipk', 'com.gathin.tvhome.ipk']);
+  assert.strictEqual(job.step('stremio').note, 'ya estaba');
+});
+
+test('an older Stremio Claude is updated, and the original Stremio Origin is replaced by Stremio Claude', async () => {
+  for (const now of [{ vendor: 'Stremio Claude', version: '1.5.9' }, { vendor: 'Stremio Origin', version: '9.0.0' }]) {
+    const { tv, job } = await install({ apps: { 'tv.stremioorigin.app': now } }, undefined, SETTINGS);
+    assert.strictEqual(job.state, 'done', JSON.stringify(job.error));
+    assert.strictEqual(tv.installed.pop().name, 'tv.stremioorigin.app.ipk', now.vendor);
+  }
+});
+
+test('a damaged or missing Stremio Claude package stops with a clear message', async () => {
+  const damaged = Object.assign({}, bundle, { stremio: Object.assign({}, bundle.stremio, { sha256: '0'.repeat(64) }) });
+  let r = await install({}, undefined, SETTINGS, damaged);
+  assert.strictEqual(r.job.error.code, 'stremio');
+  r = await install({}, undefined, SETTINGS, Object.assign({}, bundle, { stremio: null }));
+  assert.strictEqual(r.job.error.code, 'stremio');
+});
+
+test('versions compare as numbers', () => {
+  assert.strictEqual(lg.compareVersions('1.6.4', '1.10.0'), -1);
+  assert.strictEqual(lg.compareVersions('1.6.4', '1.6.4'), 0);
+  assert.strictEqual(lg.compareVersions('2.0.0', '1.99.99'), 1);
 });
 
 test('a wrong passphrase stops before touching the TV', async () => {

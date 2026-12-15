@@ -48,7 +48,10 @@ function loadBundle() {
   // Android TV: FreeTV's and Stremio Claude's signed APKs from their releases (scripts/android-apks.js): optional as well.
   const ftApk = asset('bundle/android/FreeTV.apk'), soApk = asset('bundle/android/StremioClaude.apk'), av = asset('bundle/android/versions.json');
   const android = ftApk ? { freetv: ftApk, stremio: soApk, versions: av ? JSON.parse(av.toString('utf8')) : {} } : null;
-  return { info: JSON.parse(info.toString('utf8')), launcher, native, samsung: sam, android };
+  // Stremio Claude for LG (scripts/lg-stremio.js): always installed with FreeTV.
+  const soIpk = asset('bundle/lg/StremioClaude.ipk'), soInfo = asset('bundle/lg/stremio.json');
+  const stremio = soIpk && soInfo ? Object.assign({ ipk: soIpk }, JSON.parse(soInfo.toString('utf8'))) : null;
+  return { info: JSON.parse(info.toString('utf8')), launcher, native, samsung: sam, android, stremio };
 }
 const bundle = loadBundle();
 
@@ -124,7 +127,7 @@ async function api(req, res, origin) {
     if (running && running.state === 'running') return send(res, 409, { error: 'Ya hay una instalación en marcha.', job: running.id }, origin);
     if (b.brand === 'android') {
       if (!bundle.android) return send(res, 500, { error: 'Este programa no trae FreeTV para Android TV: descárgalo otra vez.' }, origin);
-      const settings = Object.assign({}, b.settings || {}, { stremio: !(b.settings && b.settings.stremio === false) });
+      const settings = Object.assign({}, b.settings || {}, { stremio: true });   // Stremio Claude always comes with FreeTV
       const job = new androidtv.Job(b.ip, settings);
       jobs.set(job.id, job);
       running = job;
@@ -134,7 +137,7 @@ async function api(req, res, origin) {
     }
     if (b.brand === 'samsung') {
       if (!bundle.samsung) return send(res, 500, { error: 'Este programa no trae FreeTV para Samsung: descárgalo otra vez.' }, origin);
-      const settings = Object.assign({}, b.settings || {}, { tizenbrew: !!(b.settings && b.settings.tizenbrew === true) });
+      const settings = Object.assign({}, b.settings || {}, { tizenbrew: true });   // TizenBrew, Samsung's community app store: always
       const job = new samsung.Job(b.ip, settings);
       jobs.set(job.id, job);
       running = job;
@@ -142,8 +145,9 @@ async function api(req, res, origin) {
       samsung.run(job, bundle, settings).then(() => report(job));
       return send(res, 200, { job: job.id }, origin);
     }
+    if (!bundle.stremio) return send(res, 500, { error: 'Este programa no trae Stremio Claude: descárgalo otra vez.' }, origin);
     if (!/^[A-Za-z0-9]{4,12}$/.test(String(b.passphrase || '').trim())) return send(res, 400, { error: 'Escribe la passphrase de la tele (6 letras y números).' }, origin);
-    const settings = Object.assign({}, b.settings || {}, { store: !!(b.settings && b.settings.store === true) });
+    const settings = Object.assign({}, b.settings || {}, { store: true });   // the Store and Stremio Claude always come with FreeTV
     const job = new lg.Job(b.ip, settings);
     jobs.set(job.id, job);
     running = job;

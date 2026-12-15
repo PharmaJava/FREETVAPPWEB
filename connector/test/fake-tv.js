@@ -40,6 +40,10 @@ function start(opts = {}) {
     if ((m = cmd.match(/^\/bin\/mv -f '([^']+)' '([^']+)'$/))) { tv.files[m[2]] = tv.files[m[1]]; delete tv.files[m[1]]; return; }
     if ((m = cmd.match(/^\/bin\/rm -f '([^']+)'$/))) { delete tv.files[m[1]]; return; }
     if ((m = cmd.match(/^test -d (\S+) && echo yes$/))) return out(tv.dirs.has(m[1]) ? 'yes\n' : '');
+    // An app already on the TV (opts.apps: {id: appinfo}), as Stremio Claude's step reads it.
+    if ((m = cmd.match(/^\/bin\/cat \/media\/developer\/apps\/usr\/palm\/applications\/([\w.]+)\/appinfo\.json 2>\/dev\/null$/))) {
+      return out(opts.apps && opts.apps[m[1]] ? JSON.stringify(opts.apps[m[1]]) : '');
+    }
     if (/^\/usr\/bin\/test -d /.test(cmd) || /^\/usr\/sbin\/ls-control/.test(cmd)) return;
     if ((m = cmd.match(/^\/usr\/bin\/luna-send-pub -i luna:\/\/com\.webos\.appInstallService\/dev\/install '(.+)'$/))) {
       const p = JSON.parse(m[1]);
