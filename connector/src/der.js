@@ -27,6 +27,9 @@ function oid(dotted) {
 }
 function int(n) {
   let b = Buffer.isBuffer(n) ? n : Buffer.from([n]);
+  // DER wants the shortest form: no leading zero bytes (a random serial starts with 0x00 once in 256, and OpenSSL then refuses the
+  // certificate), and one zero byte in front when the top bit is set, or it would read as negative.
+  while (b.length > 1 && b[0] === 0 && !(b[1] & 0x80)) b = b.slice(1);
   if (b[0] & 0x80) b = Buffer.concat([Buffer.from([0]), b]);
   return tlv(0x02, b);
 }
