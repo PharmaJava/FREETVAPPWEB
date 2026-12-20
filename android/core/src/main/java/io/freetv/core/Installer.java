@@ -48,6 +48,8 @@ public final class Installer {
         /** Stremio Claude for LG (StremioClaude.ipk) and stremio.json ({id, version, sha256}): always installed with FreeTV. */
         public final byte[] stremioIpk;
         public final JSONObject stremioInfo;
+        /** Stremio Claude for Samsung (StremioClaude.tpk, not signed for a TV yet): installed after FreeTV when the bundle has it. */
+        public byte[] samsungStremioTpk;
         public Bundle(JSONObject info, byte[] launcher, byte[] nativeHome) { this(info, launcher, nativeHome, null, null, null, null); }
         public Bundle(JSONObject info, byte[] launcher, byte[] nativeHome, byte[] samsungWgt, JSONObject samsungCerts) {
             this(info, launcher, nativeHome, samsungWgt, samsungCerts, null, null);

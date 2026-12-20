@@ -173,6 +173,35 @@ test('TizenBrew from its GitHub release: installed as it comes on older TVs, sig
   } finally { server.close(); delete process.env.FREETV_TIZENBREW_RELEASE; }
 });
 
+test('Stremio Claude for Samsung (.tpk): signed for the TV as FreeTV is and installed after it; one installed another way is left as it is', async () => {
+  const MANIFEST = '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns="http://tizen.org/ns/packages" api-version="4" package="StrClaude1" version="1.7.4">\n' +
+    '  <ui-application appid="StrClaude1.StremioClaude" exec="StremioOrigin.HostA.dll" type="dotnet"/>\n</manifest>\n';
+  const tpk = zip.write([{ name: 'tizen-manifest.xml', data: Buffer.from(MANIFEST) }, { name: 'bin/StremioOrigin.HostA.dll', data: Buffer.from('MZ') },
+    { name: 'lib/libstremioorigin.so', data: Buffer.from('ELF'.repeat(1000)) }, { name: 'shared/res/StremioOriginTile.png', data: Buffer.from('PNG') },
+    { name: 'author-signature.xml', data: Buffer.from('<Signature/>') }, { name: 'signature1.xml', data: Buffer.from('<Signature/>') }]);   // (signed by its build: signed again)
+  assert.deepStrictEqual(sign.tpkIds(tpk), { id: 'StrClaude1.StremioClaude', package: 'StrClaude1', version: '1.7.4' });
+  const bundle = { info: BUNDLE.info, samsung: Object.assign({}, BUNDLE.samsung, { stremio: { tpk, version: '1.7.4' } }) };
+  for (const [version, trust, duid] of [['6.5', CERTS.trust.tizen, ''], ['8.0', CERTS.trust.samsung, 'DUID-ABCDEF-123456']]) {
+    const tv = await fake.start({ version, duid: duid || undefined, trusted: trust, hostIp: '127.0.0.1' });
+    const job = new samsung.Job('127.0.0.1', SETTINGS);
+    try { await samsung.run(job, bundle, SETTINGS); } finally { await tv.stop(); }
+    assert.strictEqual(job.state, 'done', version + ': ' + JSON.stringify(job.error) + ' ' + tv.lastError);
+    assert.strictEqual(job.step('stremio').state, 'done', version + ': ' + job.log.map((l) => l.text).join('\n'));
+    assert.ok(tv.installed.StrClaude1 && tv.installed.FreeTVhome, version + ': FreeTV and Stremio Claude installed');
+  }
+  // installed before with another author (Apps2Samsung): not removed (its settings and sign-in would go), the install still done
+  const other = fake.testCertificates();
+  const tv = await fake.start({ version: '6.5', trusted: { author: CERTS.trust.tizen.author.concat(other.trust.tizen.author), distributor: CERTS.trust.tizen.distributor.concat(other.trust.tizen.distributor) }, hostIp: '127.0.0.1' });
+  const job = new samsung.Job('127.0.0.1', SETTINGS);
+  try {
+    tv.installed.StrClaude1 = { author: other.bundle.tizen.author.chain[0], files: [] };
+    await samsung.run(job, bundle, SETTINGS);
+  } finally { await tv.stop(); }
+  assert.strictEqual(job.state, 'done', JSON.stringify(job.error));
+  assert.strictEqual(job.step('stremio').state, 'skipped');
+  assert.strictEqual(tv.installed.StrClaude1.author, other.bundle.tizen.author.chain[0], 'the one there is kept');
+});
+
 test('inspect: says the Tizen version and whether a Samsung sign-in is still needed', async () => {
   const tv = await fake.start({ version: '7.0', duid: 'DUID-NEW-TV-777', trusted: CERTS.trust.samsung, hostIp: '127.0.0.1' });
   try {

@@ -83,4 +83,13 @@ function appIds(wgt) {
   };
 }
 
-module.exports = { signWgt, signFiles, signature, appIds };
+/** A native app's ids from its tizen-manifest.xml (.tpk, e.g. Stremio Claude for Samsung): {id, package, version}. */
+function tpkIds(tpk) {
+  const m = zip.read(tpk).find((f) => f.name === 'tizen-manifest.xml');
+  if (!m) throw new Error('the package has no tizen-manifest.xml');
+  const xml = m.data.toString('utf8');
+  const head = (xml.match(/<manifest[^>]*>/) || [''])[0], app = (xml.match(/<(?:ui|service)-application[^>]*>/) || [''])[0];
+  return { id: (app.match(/\bappid="([^"]+)"/) || [])[1], package: (head.match(/\spackage="([^"]+)"/) || [])[1], version: (head.match(/\sversion="([^"]+)"/) || [])[1] || '' };
+}
+
+module.exports = { signWgt, signFiles, signature, appIds, tpkIds };

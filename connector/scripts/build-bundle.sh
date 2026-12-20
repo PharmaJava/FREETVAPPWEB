@@ -65,6 +65,9 @@ echo "== Stremio Claude for LG (installed with FreeTV, always)"
 # Required: an installer that cannot put Stremio Claude on the TV is not built (set -e stops here).
 node "$HERE/scripts/lg-stremio.js"
 
+echo "== Stremio Claude for Samsung (signed for each TV and installed with FreeTV)"
+if [ -f "$OUT/samsung/certs.json" ]; then node "$HERE/scripts/samsung-stremio.js" || { echo "!! Stremio Claude for Samsung not fetched: Samsung TVs get FreeTV alone"; rm -f "$OUT/samsung/StremioClaude.tpk" "$OUT/samsung/stremio.json"; }; fi
+
 echo "== FreeTV for Android TV (signed APKs from the releases)"
 node "$HERE/scripts/android-apks.js" || echo "!! Android TV APKs not fetched: this bundle cannot install on Android TVs"
 

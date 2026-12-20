@@ -40,10 +40,10 @@ jobs:
           latest=$(git ls-remote "https://github.com/$FREETV_REPO" "refs/heads/$FREETV_REF" | cut -f1)
           built=$(gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" -p freetv-version.txt -O - 2>/dev/null || true)
           echo "FreeTV now: $latest · downloads built from: ${built:-nothing yet}"
-          # The apps carried inside (Stremio Claude for LG and Android, FreeTV for Android) come from their newest releases,
-          # picked as connector/scripts/lg-stremio.js and android-apks.js pick them: a new release of one also rebuilds.
+          # The apps carried inside (Stremio Claude for LG, Samsung and Android, FreeTV for Android) come from their newest releases,
+          # picked as connector/scripts/lg-stremio.js, samsung-stremio.js and android-apks.js pick them: a new release of one also rebuilds.
           pick() { gh api "repos/$1/releases?per_page=30" --jq "[.[]|select(.draft|not)|select(.prerelease|not)|.tag_name|select(test(\"$2\"))][0]" 2>/dev/null || true; }
-          apps="$(pick PharmaJava/webos '^v[0-9]+[.][0-9]+[.][0-9]+$') $(pick PharmaJava/webos '^android-tv-v[0-9]+[.][0-9]+[.][0-9]+$') $(pick "$FREETV_REPO" '^android-tv-v[0-9]+[.][0-9]+[.][0-9]+$')"
+          apps="$(pick PharmaJava/webos '^v[0-9]+[.][0-9]+[.][0-9]+$') $(pick PharmaJava/webos '^android-tv-v[0-9]+[.][0-9]+[.][0-9]+$') $(pick PharmaJava/webos '^samsung-v[0-9]+[.][0-9]+[.][0-9]+$') $(pick "$FREETV_REPO" '^android-tv-v[0-9]+[.][0-9]+[.][0-9]+$')"
           inside=$(gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" -p apps-version.txt -O - 2>/dev/null || true)
           echo "Apps now: $apps · downloads carry: ${inside:-unknown}"
           case "$apps" in *null*|" "*|*"  "*|*" ") apps_known=false ;; *) apps_known=true ;; esac
@@ -288,7 +288,7 @@ jobs:
       - name: Note which FreeTV these downloads carry
         run: |
           python3 -c "import json; print(json.load(open('bundle/bundle.json'))['freetv'])" > downloads/freetv-version.txt
-          python3 -c "import json; l=json.load(open('bundle/lg/stremio.json')); a=json.load(open('bundle/android/versions.json')); print(l['release'], 'android-tv-v'+a['stremio'], 'android-tv-v'+a['freetv'])" > downloads/apps-version.txt
+          python3 -c "import json, os; l=json.load(open('bundle/lg/stremio.json')); a=json.load(open('bundle/android/versions.json')); s=json.load(open('bundle/samsung/stremio.json'))['release'] if os.path.exists('bundle/samsung/stremio.json') else 'none'; print(l['release'], 'android-tv-v'+a['stremio'], s, 'android-tv-v'+a['freetv'])" > downloads/apps-version.txt
           cat downloads/apps-version.txt
       - name: Add up the downloads of the files about to be replaced
         # Every build uploads the files again and GitHub's counters start from zero: the running total is kept on the

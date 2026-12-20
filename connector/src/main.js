@@ -45,6 +45,9 @@ function loadBundle() {
   const wgt = asset('bundle/samsung/FreeTV.wgt');
   const certs = asset('bundle/samsung/certs.json');
   const sam = wgt && certs ? Object.assign({ wgt }, JSON.parse(certs.toString('utf8'))) : null;
+  // Stremio Claude for Samsung (scripts/samsung-stremio.js): its .tpk, signed on the computer for each TV, installed after FreeTV.
+  const soTpk = asset('bundle/samsung/StremioClaude.tpk'), soTpkInfo = asset('bundle/samsung/stremio.json');
+  if (sam && soTpk && soTpkInfo) sam.stremio = Object.assign({ tpk: soTpk }, JSON.parse(soTpkInfo.toString('utf8')));
   // Android TV: FreeTV's and Stremio Claude's signed APKs from their releases (scripts/android-apks.js): optional as well.
   const ftApk = asset('bundle/android/FreeTV.apk'), soApk = asset('bundle/android/StremioClaude.apk'), av = asset('bundle/android/versions.json');
   const android = ftApk ? { freetv: ftApk, stremio: soApk, versions: av ? JSON.parse(av.toString('utf8')) : {} } : null;

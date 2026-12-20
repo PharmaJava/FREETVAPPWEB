@@ -140,8 +140,9 @@ function start(opts = {}) {
     if (!data) return 'error: file not found\ninstall failed[-1]\n';
     try {
       const files = zip.read(data);
-      const config = files.find((f) => f.name === 'config.xml');
+      const config = files.find((f) => f.name === 'config.xml') || files.find((f) => f.name === 'tizen-manifest.xml');   // (a web app, or a native .tpk)
       if (!config || !new RegExp('package="' + pkg + '"').test(config.data.toString())) throw new Error('package id does not match');
+      if (/\.tpk$/.test(path) !== (config.name === 'tizen-manifest.xml')) throw new Error('the file\'s type does not match its package');
       const a = files.find((f) => f.name === 'author-signature.xml'), d = files.find((f) => f.name === 'signature1.xml');
       if (!a || !d) throw new Error('signature is missing');
       const author = checkSignature(a.data.toString(), files, 'AuthorSignature', tv.trusted.author);

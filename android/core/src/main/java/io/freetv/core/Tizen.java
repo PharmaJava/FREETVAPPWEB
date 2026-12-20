@@ -163,4 +163,21 @@ public final class Tizen {
         ids.put("version", m.find() ? m.group(1) : "");
         return ids;
     }
+
+    /** A native app's ids from its tizen-manifest.xml (.tpk, e.g. Stremio Claude for Samsung): id, package, version. */
+    public static Map<String, String> tpkIds(byte[] tpk) throws IOException {
+        byte[] man = read(tpk).get("tizen-manifest.xml");
+        if (man == null) throw new IOException("the package has no tizen-manifest.xml");
+        String xml = new String(man, StandardCharsets.UTF_8);
+        Matcher h = Pattern.compile("<manifest[^>]*>").matcher(xml), a = Pattern.compile("<(?:ui|service)-application[^>]*>").matcher(xml);
+        String head = h.find() ? h.group() : "", app = a.find() ? a.group() : "";
+        Map<String, String> ids = new LinkedHashMap<>();
+        Matcher m = Pattern.compile("\\bappid=\"([^\"]+)\"").matcher(app);
+        ids.put("id", m.find() ? m.group(1) : "");
+        m = Pattern.compile("\\spackage=\"([^\"]+)\"").matcher(head);
+        ids.put("package", m.find() ? m.group(1) : "");
+        m = Pattern.compile("\\sversion=\"([^\"]+)\"").matcher(head);
+        ids.put("version", m.find() ? m.group(1) : "");
+        return ids;
+    }
 }

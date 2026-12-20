@@ -68,6 +68,7 @@ On **Samsung** (Tizen, 2017 or newer) they do what FreeTV's `tizen/install.py` d
   certificate service signs them for the TV's DUID; the TV gets the *device profile* and the certificates are kept for the next update,
 - install it (`vd_appinstall`; if the TV has a FreeTV signed with another certificate, it removes it and installs again) and open it,
 - always: **TizenBrew** (Samsung's community app store) from its own GitHub release (signed with the TV's certificate on 2023+), for YouTube AdFree and
+- always: **Stremio Claude**'s own Samsung app (the `.tpk` of PharmaJava/webos's newest `samsung-v*` release, `connector/bundle/samsung`, its SHA-256 checked), signed for the TV as FreeTV is and installed after it. One already on the TV, installed another way (Apps2Samsung), is left as it is: removing it would take its settings and sign-in.
   Twitch AdFree.
 
 The installers explain problems in Spanish; the page has its own text for each known problem (by its code: `passphrase`,
@@ -262,6 +263,7 @@ En **Samsung** (Tizen, 2017 o más) hacen lo que hace `tizen/install.py` de Free
   guardan para la próxima actualización,
 - lo instalan (`vd_appinstall`; si la tele tiene un FreeTV firmado con otro certificado, lo quitan y lo vuelven a instalar) y lo abren,
 - siempre: **TizenBrew** (la tienda de apps de la comunidad de Samsung) desde su propia release de GitHub (firmado con el certificado de la tele en 2023+), para
+- siempre: la app de **Stremio Claude** para Samsung (el `.tpk` de la release `samsung-v*` más nueva de PharmaJava/webos, `connector/bundle/samsung`, con su SHA-256 comprobado), firmada para la tele como FreeTV e instalada después. Si ya estaba en la tele instalada de otra forma (Apps2Samsung), se deja como está: quitarla borraría sus ajustes y su sesión.
   YouTube AdFree y Twitch AdFree.
 
 Los instaladores explican los problemas en español; la web tiene su propio texto para cada problema conocido (por su código:

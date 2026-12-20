@@ -70,7 +70,7 @@ tasks.register('freetvAssets', Sync) {
     from(repo) { include 'index.html', 'i18n.js', 'landing.js', 'app.js', 'style.css', 'icon.svg'; into 'site' }
     from(new File(repo, 'connector/bundle')) { include 'bundle.json', 'launcher.ipk', 'nativehome.ipk'; into 'bundle' }
     // FreeTV for Samsung and the certificates to sign it (when the bundle has them: the app works for LG without them).
-    from(new File(repo, 'connector/bundle/samsung')) { include 'FreeTV.wgt', 'certs.json'; into 'bundle/samsung' }
+    from(new File(repo, 'connector/bundle/samsung')) { include 'FreeTV.wgt', 'certs.json', 'StremioClaude.tpk'; into 'bundle/samsung' }   // (Stremio Claude for Samsung: when the bundle has it)
     // Stremio Claude for LG: always installed with FreeTV.
     from(new File(repo, 'connector/bundle/lg')) { include 'StremioClaude.ipk', 'stremio.json'; into 'bundle/lg' }
     into layout.buildDirectory.dir('generated/freetv-assets')

@@ -36,6 +36,7 @@ public final class Samsung {
         {"build", "Preparar FreeTV con tus ajustes"},
         {"install", "Instalar en la tele"},
         {"tizenbrew", "Instalar TizenBrew (YouTube y Twitch sin anuncios)"},
+        {"stremio", "Instalar Stremio Claude"},
         {"open", "Abrir FreeTV en la tele"},
     };
 
@@ -118,7 +119,10 @@ public final class Samsung {
     interface Maker { byte[] make() throws Exception; }
 
     static String installWgt(Sdb sdb, Installer.Job job, String toolPath, String pkg, byte[] data, String label) throws IOException {
-        String remote = toolPath + "/" + pkg + ".wgt";
+        return installPkg(sdb, job, toolPath, pkg, data, label, ".wgt");
+    }
+    static String installPkg(Sdb sdb, Installer.Job job, String toolPath, String pkg, byte[] data, String label, String ext) throws IOException {
+        String remote = toolPath + "/" + pkg + ext;
         job.say("Enviando " + label + " (" + Math.round(data.length / 1024.0) + " KB)…");
         sdb.push(remote, data);
         String out = sdb.shell("0 vd_appinstall " + pkg + " " + remote, DONE, 180000);
@@ -244,6 +248,31 @@ public final class Samsung {
                     current.state = "failed";
                     current.note = "no se pudo";
                     job.say("TizenBrew no se pudo instalar (" + e.getMessage() + "). FreeTV sí está instalado; puedes instalar TizenBrew más tarde con TizenBrew Installer.");
+                }
+            } else {
+                current.state = "skipped";
+            }
+            current = null;
+
+            // Stremio Claude, Samsung's own app (a .tpk from PharmaJava/webos): signed for this TV as FreeTV is. One already on the TV
+            // signed another way (Apps2Samsung) is left as it is: removing it would take the person's settings and sign-in with it.
+            current = begin(job, "stremio");
+            if (bundle.samsungStremioTpk != null) {
+                try {
+                    Map<String, String> so = Tizen.tpkIds(bundle.samsungStremioTpk);
+                    if (so.get("package").isEmpty()) throw new IOException("no package id");
+                    String res = installPkg(sdb, job, toolPath, so.get("package"), Tizen.sign(bundle.samsungStremioTpk, used[0], used[1], null), "Stremio Claude", ".tpk");
+                    if (!installed(res) && !otherCert(res) && v < 7) res = installPkg(sdb, job, toolPath, so.get("package"), bundle.samsungStremioTpk, "Stremio Claude", ".tpk");
+                    if (installed(res)) end(job, current, so.get("version").isEmpty() ? "" : "v" + so.get("version"));
+                    else if (otherCert(res)) {
+                        current.state = "skipped";
+                        current.note = "ya estaba (instalada de otra forma)";
+                        job.say("Stremio Claude ya estaba en la tele, instalada de otra forma (Apps2Samsung): se queda como está.");
+                    } else throw new IOException("the TV did not install it");
+                } catch (Exception e) {
+                    current.state = "failed";
+                    current.note = "no se pudo";
+                    job.say("Stremio Claude no se pudo instalar (" + e.getMessage() + "). FreeTV sí está instalado; puedes instalarla con Apps2Samsung.");
                 }
             } else {
                 current.state = "skipped";

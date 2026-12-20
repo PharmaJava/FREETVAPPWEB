@@ -28,6 +28,7 @@ const STEPS = [
   ['build', 'Preparar FreeTV con tus ajustes'],
   ['install', 'Instalar en la tele'],
   ['tizenbrew', 'Instalar TizenBrew (YouTube y Twitch sin anuncios)'],
+  ['stremio', 'Instalar Stremio Claude'],
   ['open', 'Abrir FreeTV en la tele'],
 ];
 
@@ -133,8 +134,8 @@ function fetchBuffer(url, redirects = 5) {
 }
 
 /** Pushes a package and installs it. Returns the TV's answer; throws a Problem when it did not install. */
-async function installWgt(sdb, job, toolPath, pkg, data, label) {
-  const remote = toolPath + '/' + pkg + '.wgt';
+async function installWgt(sdb, job, toolPath, pkg, data, label, ext) {
+  const remote = toolPath + '/' + pkg + (ext || '.wgt');
   job.say('Enviando ' + label + ' (' + Math.round(data.length / 1024) + ' KB)…');
   await sdb.push(remote, data);
   const out = await sdb.shell('0 vd_appinstall ' + pkg + ' ' + remote, /spend time|install completed|failed/i, 180000);
@@ -161,7 +162,7 @@ async function installOrReplace(sdb, job, toolPath, pkg, makeData, label) {
 }
 
 /**
- * Runs the whole install. bundle.samsung: {wgt, tizen: {author, distributor, distributorNew}, cas: {author, partner}}.
+ * Runs the whole install. bundle.samsung: {wgt, tizen: {author, distributor, distributorNew}, cas: {author, partner}, stremio?: {tpk, version}}.
  * settings: the page's settings plus tizenbrew (bool). Never throws: the outcome is in job.
  */
 async function run(job, bundle, settings) {
@@ -248,6 +249,30 @@ async function run(job, bundle, settings) {
         current.note = 'no se pudo';
         current = null;
         job.say('TizenBrew no se pudo instalar (' + (e.message || e) + '). FreeTV sí está instalado; puedes instalar TizenBrew más tarde con TizenBrew Installer.');
+      }
+    } else {
+      current.state = 'skipped';
+      current = null;
+    }
+
+    // Stremio Claude, Samsung's own app (a .tpk from PharmaJava/webos): signed for this TV as FreeTV is. One already on the TV
+    // signed another way (Apps2Samsung) is left as it is: removing it would take the person's settings and sign-in with it.
+    begin('stremio');
+    if (sam.stremio && sam.stremio.tpk) {
+      try {
+        const so = sam.stremio, soIds = sign.tpkIds(so.tpk);
+        if (!soIds.package) throw new Error('no package id');
+        let res = await installWgt(sdb, job, toolPath, soIds.package, sign.signWgt(so.tpk, used.author, used.distributor), 'Stremio Claude', '.tpk');
+        if (!installed(res) && !otherCert(res) && version < 7) res = await installWgt(sdb, job, toolPath, soIds.package, so.tpk, 'Stremio Claude', '.tpk');   // (as it is published)
+        if (installed(res)) end(soIds.version ? 'v' + soIds.version : '');
+        else if (otherCert(res)) { current.state = 'skipped'; current.note = 'ya estaba (instalada de otra forma)'; current = null;
+          job.say('Stremio Claude ya estaba en la tele, instalada de otra forma (Apps2Samsung): se queda como está.'); }
+        else throw new Error(res.split(/\r?\n/).filter(Boolean).pop() || 'no answer');
+      } catch (e) {
+        current.state = 'failed';
+        current.note = 'no se pudo';
+        current = null;
+        job.say('Stremio Claude no se pudo instalar (' + (e.message || e) + '). FreeTV sí está instalado; puedes instalarla con Apps2Samsung.');
       }
     } else {
       current.state = 'skipped';

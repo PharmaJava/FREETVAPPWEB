@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
                     Installer.Bundle bundle = new Installer.Bundle(new JSONObject(new String(read(a, "bundle/bundle.json"), StandardCharsets.UTF_8)),
                             read(a, "bundle/launcher.ipk"), read(a, "bundle/nativehome.ipk"), wgt, certs,
                             read(a, "bundle/lg/StremioClaude.ipk"), new JSONObject(new String(read(a, "bundle/lg/stremio.json"), StandardCharsets.UTF_8)));
+                    if (wgt != null) { try { bundle.samsungStremioTpk = read(a, "bundle/samsung/StremioClaude.tpk"); } catch (Exception e) { /* a build without it: FreeTV alone */ } }
                     // Samsung certificates (2023+ TVs) are kept in the app's own private folder, for the next install.
                     SamsungCert.dir = new File(getFilesDir(), "samsung");
                     api = new Api(bundle, "android");
