@@ -572,7 +572,7 @@
   function noteText(note) {
     var m = /^(\d+) apps$/.exec(note);
     if (m) return T('note.apps', { n: m[1] });
-    var known = { 'activada': 'note.on', 'no disponible': 'note.na', 'certificado de Samsung': 'note.cert.samsung',
+    var known = { 'activada': 'note.on', 'activada y comprobada': 'note.on.checked', 'activada, con avisos': 'note.on.warn', 'no disponible': 'note.na', 'certificado de Samsung': 'note.cert.samsung',
       'certificado de Tizen': 'note.cert.tizen', 'ábrela tú desde Apps': 'note.openit', 'no se pudo': 'note.failed',
       'hazlo en la tele': 'note.athome', 'ya lo era': 'note.already', 'ya estaba': 'note.kept' };
     return known[note] ? T(known[note]) : note;

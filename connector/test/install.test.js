@@ -30,6 +30,17 @@ async function install(tvOpts, passphrase, settings, withBundle) {
   return { tv, job };
 }
 
+test('the Store is checked on the TV: a problem is said, and does not stop the install', async () => {
+  const good = await install({}, undefined, SETTINGS);
+  assert.strictEqual(good.job.step('store').note, 'activada y comprobada');
+  const bad = await install({ storeCheck: 'FREETV_RUN=0\ncurl: (6) no host\nFREETV_NET=6\n' }, undefined, SETTINGS);
+  assert.strictEqual(bad.job.state, 'done', JSON.stringify(bad.job.error));
+  assert.strictEqual(bad.job.step('store').note, 'activada, con avisos');
+  assert.ok(bad.job.log.some((l) => /no pudo descargar de GitHub/.test(l.text)));
+  const mute = await install({ storeCheck: '' }, undefined, SETTINGS);
+  assert.strictEqual(mute.job.step('store').note, 'activada');
+});
+
 test('a passphrase typed in small letters still unlocks the key', async () => {
   const { job } = await install({}, 'a1b2c3', SETTINGS);
   assert.strictEqual(job.state, 'done', JSON.stringify(job.error));

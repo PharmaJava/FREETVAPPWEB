@@ -35,6 +35,38 @@ public final class Installer {
     static final List<String> SERVICES = Arrays.asList("netflix", "prime", "disney", "hulu", "paramount", "peacock", "globoplay",
             "max", "appletv", "hotstar", "crunchyroll");
 
+    /** Asks the TV itself whether its Store can install: the same command as connector/src/lg.js (STORE_CHECK), which says why. */
+    static final String STORE_CHECK = "D=" + STORE_STATE.replaceAll("/state$", "") + "; "
+            + "T=$(timeout -t 1 true 2>/dev/null && echo \"timeout -t\" || echo timeout); $T 5 true; echo \"FREETV_RUN=$?\"; "
+            + "$T 40 sh $D/curl.sh -fsSL --connect-timeout 15 --max-time 18 -o /dev/null https://github.com/robots.txt 2>&1; echo \"FREETV_NET=$?\"; "
+            + "$T 25 /usr/bin/luna-send-pub -n 1 luna://com.gathin.tvhome.store/status '{}' 2>&1";
+
+    private static int storeCode(String out, String name) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("FREETV_" + name + "=(\\d+)").matcher(out);
+        return m.find() ? Integer.parseInt(m.group(1)) : -1;
+    }
+
+    /** {note, text} for the answer of STORE_CHECK. A TV that does not answer is not called a failure. */
+    static String[] storeCheck(String out) {
+        int run = storeCode(out, "RUN"), net = storeCode(out, "NET");
+        List<String> bad = new ArrayList<>();
+        if (run > 0) bad.add("la tele no ejecuta la orden con la que la Tienda instala (timeout, código " + run + ")");
+        if (net > 0) bad.add("la tele no pudo descargar de GitHub (curl, código " + net + "): mira su conexión a internet y su fecha y hora");
+        for (String line : out.split("\n")) {
+            if (!line.trim().startsWith("{")) continue;
+            try {
+                JSONObject o = new JSONObject(line);
+                if (o.has("provisioned") && !o.optBoolean("ready")) {
+                    String why = o.optString("error");
+                    bad.add("la Tienda dice que no está lista" + (why.isEmpty() ? "" : ": " + why.substring(0, Math.min(160, why.length()))));
+                }
+            } catch (org.json.JSONException e) { /* not the answer */ }
+        }
+        if (!bad.isEmpty()) return new String[] {"activada, con avisos", "La Tienda está instalada, pero " + String.join("; ", bad) + "."};
+        if (run == 0 && net == 0) return new String[] {"activada y comprobada", "La Tienda puede descargar e instalar en esta tele."};
+        return new String[] {"activada", "La Tienda está activada (la tele no contestó a la comprobación)."};
+    }
+
     public interface Log { void say(String text); }
 
     /** FreeTV's package and the defaults it was built with. */
@@ -297,7 +329,9 @@ public final class Installer {
                 throw new Problem("store", "La tienda de FreeTV no aparece instalada en la tele. Vuelve a instalar.");
             }
             ssh.put(STORE_STATE + "/key.pem", plainKey, "640");
-            current = end(current, "activada");
+            String[] checked = storeCheck(ssh.exec(STORE_CHECK).out);
+            job.say(checked[1]);
+            current = end(current, checked[0]);
 
             current = begin(job, "stremio");
             current = end(current, installStremio(ssh, job, bundle));

@@ -130,6 +130,28 @@ async function installStremio(conn, job, stremio) {
   return 'v' + stremio.version;
 }
 
+// Having the Store on the TV is not enough: twice it was there, with its key, and could install nothing (a TV whose BusyBox no longer
+// takes `timeout -t`, a TV that does not trust GitHub's certificates). So the TV itself is asked, in its own shell: does the command the
+// Store starts every install with run, does it reach GitHub the way the Store does, and what does the Store's service say.
+const STORE_CHECK = 'D=' + STORE_STATE.replace(/\/state$/, '') + '; ' +
+  'T=$(timeout -t 1 true 2>/dev/null && echo "timeout -t" || echo timeout); $T 5 true; echo "FREETV_RUN=$?"; ' +
+  '$T 40 sh $D/curl.sh -fsSL --connect-timeout 15 --max-time 18 -o /dev/null https://github.com/robots.txt 2>&1; echo "FREETV_NET=$?"; ' +
+  '$T 25 /usr/bin/luna-send-pub -n 1 luna://com.gathin.tvhome.store/status \'{}\' 2>&1';
+
+/** Reads the answer of STORE_CHECK: {note, say}. A TV that does not answer (or answers something else) is not called a failure. */
+function storeCheck(out) {
+  const code = (name) => { const m = new RegExp('FREETV_' + name + '=(\\d+)').exec(out); return m ? Number(m[1]) : null; };
+  const run = code('RUN'), net = code('NET'), bad = [];
+  let status = null;
+  for (const line of String(out).split('\n')) { try { const o = JSON.parse(line); if (o && 'provisioned' in o) status = o; } catch (e) { /* not the answer */ } }
+  if (run) bad.push('la tele no ejecuta la orden con la que la Tienda instala (timeout, código ' + run + ')');
+  if (net) bad.push('la tele no pudo descargar de GitHub (curl, código ' + net + '): mira su conexión a internet y su fecha y hora');
+  if (status && !status.ready) bad.push('la Tienda dice que no está lista' + (status.error ? ': ' + String(status.error).slice(0, 160) : ''));
+  if (bad.length) return { note: 'activada, con avisos', say: 'La Tienda está instalada, pero ' + bad.join('; ') + '.' };
+  if (run === 0 && net === 0) return { note: 'activada y comprobada', say: 'La Tienda puede descargar e instalar en esta tele.' };
+  return { note: 'activada', say: 'La Tienda está activada (la tele no contestó a la comprobación).' };
+}
+
 /** Runs the whole install. bundle: {info, launcher: Buffer, native: Buffer, stremio: {ipk, version, sha256}}. Never throws: the outcome is in job. */
 async function run(job, bundle, passphrase, settings) {
   let conn = null, session = null, current = null;
@@ -195,7 +217,9 @@ async function run(job, bundle, passphrase, settings) {
     const st = await ssh.exec(conn, 'test -d ' + STORE_STATE + ' && echo yes');
     if (!st.out.includes('yes')) throw new ssh.Problem('store', 'La tienda de FreeTV no aparece instalada en la tele. Vuelve a instalar.');
     await ssh.put(conn, STORE_STATE + '/key.pem', Buffer.from(plainKey), '640');
-    end('activada');
+    const checked = storeCheck((await ssh.exec(conn, STORE_CHECK)).out);
+    job.say(checked.say);
+    end(checked.note);
 
     begin('stremio');
     end(await installStremio(conn, job, bundle.stremio));
@@ -213,4 +237,4 @@ async function run(job, bundle, passphrase, settings) {
   }
 }
 
-module.exports = { Job, run, makeConfig, compareVersions };
+module.exports = { Job, run, makeConfig, compareVersions, storeCheck, STORE_CHECK };

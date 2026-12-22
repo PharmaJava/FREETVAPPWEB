@@ -55,6 +55,11 @@ function start(opts = {}) {
       out(JSON.stringify({ details: { state: 'installed' } }) + '\n');
       return 'keep-open';   // luna-send-pub -i does not end by itself
     }
+    // The Store's own check (lg.js STORE_CHECK): opts.storeCheck is what the TV answers.
+    if (/FREETV_NET=/.test(cmd)) {
+      return out(opts.storeCheck !== undefined ? opts.storeCheck
+        : 'FREETV_RUN=0\nFREETV_NET=0\n{"returnValue":true,"provisioned":true,"root":false,"ready":true,"error":"","job":null}\n');
+    }
     if (/com\.webos\.service\.eim\/addDevice/.test(cmd)) { tv.eim = true; return out('{"returnValue":true}\n'); }
     if ((m = cmd.match(/applicationManager\/launch '(.+)'$/))) { tv.launched.push(JSON.parse(m[1]).id); return out('{"returnValue":true}\n'); }
     out('');

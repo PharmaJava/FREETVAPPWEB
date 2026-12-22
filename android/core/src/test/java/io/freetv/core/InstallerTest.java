@@ -110,6 +110,10 @@ public class InstallerTest {
             assertTrue("the Store always gets its key: " + pem.substring(0, 31), pem.startsWith("-----BEGIN RSA PRIVATE KEY-----"));
             assertFalse(pem.contains("ENCRYPTED"));
             assertEquals("done", job.step("store").state);
+            assertEquals("activada y comprobada", job.step("store").note);
+            assertEquals("activada, con avisos", Installer.storeCheck("FREETV_RUN=0\nFREETV_NET=60\n")[0]);
+            assertEquals("activada, con avisos", Installer.storeCheck("FREETV_RUN=0\nFREETV_NET=0\n{\"provisioned\":true,\"ready\":false,\"error\":\"x\"}\n")[0]);
+            assertEquals("activada", Installer.storeCheck("")[0]);
             assertEquals("done", job.step("stremio").state);
             assertEquals("v1.6.4", job.step("stremio").note);
         }

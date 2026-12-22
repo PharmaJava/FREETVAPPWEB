@@ -21,7 +21,7 @@ shown on the TV) and press **Install**. No terminal, nothing else to install.
 
 A landing page, then the installer:
 
-- **Landing:** what FreeTV is (with a real photo from an LG OLED), twenty-eight features (FreeTV 2.15: the weather in full, markets, widgets, a real Store, profiles, the remote's shortcuts, self-update, memory, Continue watching with Stremio, Jellyfin and Plex, apps from a GitHub link…), the real screenshots (18) and videos (GIFs) of FreeTV taken straight from the FreeTV repository on GitHub (`docs/screens`, `docs/gifs`, `docs/screenshot.png`, so they are always the current ones), how it works in
+- **Landing:** what FreeTV is (with a real photo from an LG OLED), thirty-four features (FreeTV 2.22 and Stremio Claude 1.7: the weather in full, markets, widgets, a real Store, profiles, the remote's shortcuts, self-update, memory, Continue watching with Stremio, Jellyfin and Plex, apps from a GitHub link…), the real screenshots (18) and videos (GIFs) of FreeTV taken straight from the FreeTV repository on GitHub (`docs/screens`, `docs/gifs`, `docs/screenshot.png`, so they are always the current ones), how it works in
   three steps, which TVs it works on and an FAQ. Everything is in `index.html` with its texts in `landing.js` (and the installer's in
   `i18n.js`), in both languages.
 - **Installer:** four steps with a progress bar: *1 get the program or the app* (skipped when it is already open) → *2 get the TV
@@ -56,7 +56,8 @@ Both installers do what FreeTV's `install.sh` does:
 - ask the TV's **Key Server** for the key and unlock it with the *passphrase* (in memory only),
 - read the TV's apps (the TV shows a message: **Accept** with the remote),
 - put your settings and your apps in FreeTV's package, install the Home button helper and FreeTV, and configure them,
-- always: the **Store**'s key (without it the Store shows the apps but can never install one) and **Stremio Claude** (carried inside the
+- always: the **Store**'s key (without it the Store shows the apps but can never install one), then a check on the TV itself that the Store
+  can run its install command, reach GitHub and is ready (`STORE_CHECK` in `lg.js`; a problem is said and does not stop the install), and **Stremio Claude** (carried inside the
   installer, `connector/bundle/lg`, its SHA-256 checked; left as it is when Stremio Claude is already there and as new).
 
 On **Samsung** (Tizen, 2017 or newer) they do what FreeTV's `tizen/install.py` does, plus the signing Samsung's tools do:
@@ -81,7 +82,7 @@ installation stay in Spanish.
 |---|---|
 | **LG (webOS)** | Full automatic install |
 | **Samsung (Tizen, 2017+)** | Automatic install, **experimental** (tested against a pretend Samsung TV, not yet a real one). 2023+ TVs: sign in with a Samsung account. TizenBrew always (YouTube AdFree, Twitch AdFree) |
-| **Android TV / Google TV** (Sony Bravia, TCL, Philips…) | Automatic install from the **computer program**, **experimental** (tested against a pretend Android TV, not yet a real one): over ADB (USB/network debugging on, the TV asks to allow it), FreeTV's signed APK and, if ticked, Stremio Claude's (torrents included), the page's settings handed to FreeTV and FreeTV made the home screen. The phone app does not install on these yet |
+| **Android TV / Google TV** (Sony Bravia, TCL, Philips…) | Automatic install from the **computer program**, **experimental** (tested against a pretend Android TV, not yet a real one): over ADB (USB/network debugging on, the TV asks to allow it), FreeTV's signed APK and Stremio Claude's (always, torrents included), the page's settings handed to FreeTV and FreeTV made the home screen. The phone app does not install on these yet |
 
 ### Security and privacy
 
@@ -211,7 +212,7 @@ terminal ni nada más que instalar.
 
 Una página de presentación y, después, el instalador:
 
-- **Presentación:** qué es FreeTV (con una foto real de una LG OLED), veintiocho ventajas (FreeTV 2.15: el tiempo completo, mercados, widgets, una Tienda de verdad, perfiles, los atajos del mando, la actualización automática, la memoria, Continuar viendo con Stremio, Jellyfin y Plex, apps desde un enlace de GitHub…), las capturas (18) y vídeos (GIF) reales de FreeTV tomados directamente del repositorio de FreeTV en GitHub (`docs/screens`, `docs/gifs`, `docs/screenshot.png`, así siempre son las actuales), cómo funciona
+- **Presentación:** qué es FreeTV (con una foto real de una LG OLED), treinta y cuatro ventajas (FreeTV 2.22 y Stremio Claude 1.7: el tiempo completo, mercados, widgets, una Tienda de verdad, perfiles, los atajos del mando, la actualización automática, la memoria, Continuar viendo con Stremio, Jellyfin y Plex, apps desde un enlace de GitHub…), las capturas (18) y vídeos (GIF) reales de FreeTV tomados directamente del repositorio de FreeTV en GitHub (`docs/screens`, `docs/gifs`, `docs/screenshot.png`, así siempre son las actuales), cómo funciona
   en tres pasos, en qué teles funciona y unas preguntas frecuentes. Todo está en `index.html`, con sus textos en `landing.js` (y los
   del instalador en `i18n.js`), en los dos idiomas.
 - **Instalador:** cuatro pasos con barra de progreso: *1 conseguir el programa o la app* (se salta si ya está abierto) → *2 preparar
@@ -250,7 +251,9 @@ Los dos instaladores hacen lo mismo que `install.sh` de FreeTV:
 - piden la llave al **Key Server** de la tele y la abren con la *passphrase* (solo en memoria),
 - leen las apps de la tele (la tele muestra un aviso: **Aceptar** con el mando),
 - meten tus ajustes y tus apps en el paquete de FreeTV, instalan el ayudante del botón Home y FreeTV, y los configuran,
-- siempre: la llave de la **Tienda** (sin ella la Tienda enseña las apps pero nunca puede instalar ninguna) y **Stremio Claude** (va
+- siempre: la llave de la **Tienda** (sin ella la Tienda enseña las apps pero nunca puede instalar ninguna), después una comprobación en la
+  propia tele de que la Tienda puede ejecutar su orden de instalar, llega a GitHub y está lista (`STORE_CHECK` en `lg.js`; si algo falla
+  se avisa y la instalación sigue), y **Stremio Claude** (va
   dentro del instalador, `connector/bundle/lg`, con su SHA-256 comprobado; si ya está y es igual de nuevo, se deja como está).
 
 En **Samsung** (Tizen, 2017 o más) hacen lo que hace `tizen/install.py` de FreeTV, más la firma que hacen las herramientas de Samsung:
@@ -276,7 +279,7 @@ Los instaladores explican los problemas en español; la web tiene su propio text
 |---|---|
 | **LG (webOS)** | Instalación automática completa |
 | **Samsung (Tizen, 2017+)** | Instalación automática, **experimental** (probada contra una Samsung simulada, todavía no en una de verdad). 2023 o más: entrar con una cuenta Samsung. TizenBrew siempre (YouTube AdFree, Twitch AdFree) |
-| **Android TV / Google TV** (Sony Bravia, TCL, Philips…) | Instalación automática desde el **programa del ordenador**, **experimental** (probada contra una Android TV simulada, todavía no en una de verdad): por ADB (depuración USB/por red activada, la tele pide permitirlo), el APK firmado de FreeTV y, si se marca, el de Stremio Claude (con torrents), los ajustes de la página pasan a FreeTV y FreeTV queda como inicio. La app del móvil todavía no instala en estas |
+| **Android TV / Google TV** (Sony Bravia, TCL, Philips…) | Instalación automática desde el **programa del ordenador**, **experimental** (probada contra una Android TV simulada, todavía no en una de verdad): por ADB (depuración USB/por red activada, la tele pide permitirlo), el APK firmado de FreeTV y el de Stremio Claude (siempre, con torrents), los ajustes de la página pasan a FreeTV y FreeTV queda como inicio. La app del móvil todavía no instala en estas |
 
 ### Seguridad y privacidad
 
